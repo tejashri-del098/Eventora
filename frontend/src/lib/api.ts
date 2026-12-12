@@ -40,11 +40,17 @@ export function onUnauthorized(listener: () => void): () => void {
 
 export function buildUrl(path: string, query?: Options['query']): string {
   const params = new URLSearchParams();
+
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+    if (value !== undefined && value !== null && value !== '') {
+      params.set(key, String(value));
+    }
   }
+
   const qs = params.toString();
-  return `/api${path}${qs ? `?${qs}` : ''}`;
+  const baseUrl = import.meta.env.VITE_API_URL || '';
+
+  return `${baseUrl}/api${path}${qs ? `?${qs}` : ''}`;
 }
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
