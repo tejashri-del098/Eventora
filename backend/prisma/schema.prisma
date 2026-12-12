@@ -1,0 +1,120 @@
+// Eventora data model. SQLite file database (see DATABASE_URL in .env).
+// Money is stored as integer cents to avoid floating point rounding errors.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String
+  email         String          @unique
+  passwordHash  String
+  role          String          @default("USER") // USER | ADMIN
+  createdAt     DateTime        @default(now())
+  bookings      Booking[]
+  savedEvents   SavedEvent[]
+  waitlist      WaitlistEntry[]
+  reviews       Review[]
+  notifications Notification[]
+}
+
+model Event {
+  id             String          @id @default(cuid())
+  code           String          @unique
+  name           String
+  description    String          @default("")
+  venue          String
+  city           String
+  category       String
+  startsAt       DateTime
+  priceCents     Int
+  totalSeats     Int
+  seatsAvailable Int
+  imageUrl       String?
+  status         String          @default("PUBLISHED") // PUBLISHED | DRAFT
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  bookings       Booking[]
+  savedBy        SavedEvent[]
+  waitlist       WaitlistEntry[]
+  reviews        Review[]
+
+  @@index([startsAt])
+  @@index([category])
+}
+
+model Booking {
+  id              String    @id @default(cuid())
+  ticketCode      String    @unique
+  userId          String
+  eventId         String
+  tickets         Int
+  unitPriceCents  Int
+  totalPriceCents Int
+  status          String    @default("CONFIRMED") // CONFIRMED | CANCELLED
+  createdAt       DateTime  @default(now())
+  cancelledAt     DateTime?
+  checkedInAt     DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([eventId])
+}
+
+model SavedEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model WaitlistEntry {
+  id         String    @id @default(cuid())
+  userId     String
+  eventId    String
+  createdAt  DateTime  @default(now())
+  notifiedAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   String
+  rating    Int
+  comment   String   @default("")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String // BOOKING_CONFIRMED | BOOKING_CANCELLED | EVENT_REMINDER | WAITLIST_SEATS | EVENT_UPDATED
+  title     String
+  body      String
+  link      String?
+  dedupeKey String?   @unique // prevents duplicate reminders
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
